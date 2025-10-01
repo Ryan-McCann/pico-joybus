@@ -1,0 +1,57 @@
+.pio_version 0
+
+.program joybus_rx
+
+; set pin to read
+start:
+    set pindirs, 0
+    set y, 3
+loop:
+    wait 0 pin 0 ; wait for line to go low
+decloop:
+    jmp pin test1
+    jmp y-- dec
+dec:
+    jmp decloop [29]
+test1:
+    ; jump to one if y == 2
+    set x, 2
+    jmp x!=y test0
+    jmp bone
+test0:
+    ; jump to zero if y == 0
+    set x, 0
+    jmp x!=y bstop
+    jmp bzero
+bzero:
+    in null, 1
+    set y, 3
+    jmp loop
+bone:
+    in pins, 1
+    set y, 3
+    jmp loop [2]
+bstop:
+    jmp start [3]
+% c-sdk {
+
+void joybus_rx_init(PIO pio, uint sm, uint offset, uint pin, uint32_t sys_clk_hz)
+{
+    pio_gpio_init(pio, pin);
+    
+    pio_sm_config c = joybus_rx_program_get_default_config(offset);
+    sm_config_set_set_pins(&c, pin, 1);
+    sm_config_set_in_pins(&c, pin);
+    sm_config_set_jmp_pin(&c, pin);
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_RX);
+    
+    float div = (float)sys_clk_hz / 32e6f;
+    sm_config_set_clkdiv(&c, div);
+    
+    sm_config_set_in_shift(&c, true, true, 32);
+    
+    pio_sm_set_enabled(pio, sm, false);
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_set_enabled(pio, sm, true);
+}
+%}
