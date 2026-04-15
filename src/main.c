@@ -14,7 +14,24 @@
 /**
  *  USB
  */
+static inline void n64_make_report(uint16_t buttons, uint8_t hat, int8_t x, int8_t y, uint8_t out[4])
+{
+    out[0] = (uint8_t)(buttons & 0xFF);
+    out[1] = (uint8_t)((buttons >> 8) & 0x0F) | (uint8_t)((hat & 0x0F) << 4);
+    out[2] = (uint8_t)x;
+    out[3] = (uint8_t)y;
+}
 
+void n64_test_press_A()
+{
+    if(!tud_hid_ready())
+        return;
+    
+    uint8_t rpt[4];
+    
+    n64_make_report((1u << 0), 8, 0, 0, rpt);
+    tud_hid_report(0, rpt, sizeof rpt);
+}
 
 /**
  * Main
@@ -29,7 +46,7 @@ int main()
     
     uint sm = pio_claim_unused_sm(pio0, true);
     
-    joybus_init(&jb, pio0, sm, JOYBUS_PIN);
+    joybuspio_init(&jb, pio0, sm, JOYBUS_PIN);
     
     uint32_t poll_interval_ms = 1000;
     uint32_t last_joybus_poll_ms = to_ms_since_boot(get_absolute_time());
@@ -44,24 +61,15 @@ int main()
         {
             last_joybus_poll_ms = now;
             
-            printf("Transmitting\n");
-            joybus_switch_tx(&jb);
-            
-            joybus_tx_putc(jb.pio, jb.sm, 0xFF);
-            
-            while (!pio_interrupt_get(jb.pio, 0));
-            
-            pio_interrupt_clear(jb.pio, 0);
+            joybus_putc(jb.pio, jb.sm, 8);
+            joybus_putc(jb.pio, jb.sm, 0x000000FF);
             
             sleep_us(6);
-            
-            printf("Receiving\n");
-            joybus_switch_rx(&jb);
             
             if(!pio_sm_is_rx_fifo_empty(jb.pio, jb.sm))
             {
                 uint32_t word = pio_sm_get(jb.pio, jb.sm);
-                printf("%08lx\n", word);
+                n64_test_press_A();
             }
         }
     }
