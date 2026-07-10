@@ -7,6 +7,8 @@
 #include "hardware/clocks.h"
 
 #include "joybus_pio.h"
+#include "n64.h"
+
 
 #define JOYBUS_PIN      2
 
@@ -33,43 +35,94 @@ void n64_test_press_A()
     tud_hid_report(0, rpt, sizeof rpt);
 }
 
+static void usb_debug(const char *msg)
+{
+    if (tud_cdc_connected())
+    {
+        tud_cdc_write_str(msg);
+        tud_cdc_write_str("\r\n");
+        tud_cdc_write_flush();
+    }
+}
+
+static void usb_debug_u32(const char *label, uint32_t value)
+{
+    char msg[64];
+    snprintf(msg, sizeof(msg), "%s: 0x%08lx\r\n", label, (unsigned long)value);
+
+    if (tud_cdc_connected())
+    {
+        tud_cdc_write_str(msg);
+        tud_cdc_write_flush();
+    }
+}
+
+static void wait_for_cdc(void)
+{
+    while (!tud_cdc_connected())
+    {
+        tud_task();
+        sleep_ms(1);
+    }
+
+    // Give screen/cat/picocom a tiny moment to settle
+    sleep_ms(5000);
+
+    tud_cdc_write_str("CDC connected\r\n");
+    tud_cdc_write_flush();
+}
+
+static uint8_t reverse8(uint8_t v)
+{
+    v = (v & 0xF0) >> 4 | (v & 0x0F) << 4;
+    v = (v & 0xCC) >> 2 | (v & 0x33) << 2;
+    v = (v & 0xAA) >> 1 | (v & 0x55) << 1;
+    return v;
+}
+
 /**
  * Main
  */
 int main()
 {
-    stdio_init_all();
-    
     tusb_init();
-    
+
+    wait_for_cdc();
+
+    usb_debug("Booted");
+    usb_debug("Before PIO init");
+
     JoybusPIO jb;
-    
+
     uint sm = pio_claim_unused_sm(pio0, true);
-    
+
     joybuspio_init(&jb, pio0, sm, JOYBUS_PIN);
-    
+
     uint32_t poll_interval_ms = 1000;
     uint32_t last_joybus_poll_ms = to_ms_since_boot(get_absolute_time());
+
+    usb_debug("After PIO init");
+
+    N64 n64;
+    n64_init(&n64);
 
     while(true)
     {
         tud_task();
-        
+
         uint32_t now = to_ms_since_boot(get_absolute_time());
-        
+
         if(now - last_joybus_poll_ms >= poll_interval_ms)
         {
             last_joybus_poll_ms = now;
-            
-            joybus_putc(jb.pio, jb.sm, 8);
-            joybus_putc(jb.pio, jb.sm, 0x000000FF);
-            
-            sleep_us(6);
-            
-            if(!pio_sm_is_rx_fifo_empty(jb.pio, jb.sm))
+
+            joybus_try_putc(jb.pio, jb.sm, 7);
+            joybus_try_putc(jb.pio, jb.sm, reverse8(0x01));
+
+            while (!pio_sm_is_rx_fifo_empty(jb.pio, jb.sm))
             {
                 uint32_t word = pio_sm_get(jb.pio, jb.sm);
-                n64_test_press_A();
+                usb_debug_u32("rx", reverse8(word));
             }
         }
     }

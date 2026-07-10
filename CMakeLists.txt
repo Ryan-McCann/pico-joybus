@@ -15,7 +15,7 @@ pico_generate_pio_header(${PROJECT_NAME} ${CMAKE_CURRENT_LIST_DIR}/src/joybus.pi
 
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/include ${CMAKE_CURRENT_BINARY_DIR})
 
-set(TUSB_CFG, "${CMAKE_CURRENT_LIST_DIR}/include/tusb_config.h")
+set(TUSB_CFG "${CMAKE_CURRENT_LIST_DIR}/include/tusb_config.h")
 
 target_compile_definitions(${PROJECT_NAME} PUBLIC PICO_TUSB_CONFIG_HEADER="${TUSB_CFG}")
 
@@ -24,9 +24,10 @@ target_link_libraries(${PROJECT_NAME}
     tinyusb_device
     tinyusb_board
     hardware_pio
+    pico_cyw43_arch_none
 )
 
-pico_enable_stdio_usb(${PROJECT_NAME} 1)
-pico_enable_stdio_uart(${PROJECT_NAME} 0)
+pico_enable_stdio_usb(${PROJECT_NAME} 0)
+pico_enable_stdio_uart(${PROJECT_NAME} 1)
 
 pico_add_extra_outputs(${PROJECT_NAME})
