@@ -37,11 +37,11 @@ static const uint8_t hid_report_descriptor[] =
     // Buttons
     0x05, 0x09,             // Usage Page (Button)
     0x19, 0x01,             // Usage Minimum (Button 1)
-    0x29, 0x0A,             // Usage Maximum (Button 10)
+    0x29, 0x0C,             // Usage Maximum (Button 12)
     0x15, 0x00,             // Logical Minimum (0)
     0x25, 0x01,             // Logical Maximum (1)
     0x75, 0x01,             // Report Size (1)
-    0x95, 0x0A,             // Report Count (12)
+    0x95, 0x0C,             // Report Count (12)
     0x81, 0x02,             // Input
     
     0x05, 0x01,             // Usage Page (Generic Desktop)

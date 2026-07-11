@@ -22,19 +22,24 @@ pulse0:
     nop             side 0 [2]
     jmp y-- bitloop side 0
 stop:
-    nop             side 1 [3]
-    nop             side 0 [7]
+    nop             side 1 [2]
+    nop             side 0
 rxloop:
-    set y, 31
-    wait 0 pin 0 ; wait for line to go low
-    nop [7]
-rxbitloop:
+    wait 0 pin 0
+tstone:
+    nop             [3]
+    jmp pin onein
+    nop             [2]
+cstop:
+    jmp pin start
+zeroin:
+    in null, 1
+    wait 1 pin 0
+    jmp rxloop
+onein:
     in pins, 1
-    nop [6]
-    jmp y-- rxbitloop [7]
+    jmp rxloop
 
-    jmp start
-    
 % c-sdk {
 
 void joybus_init(PIO pio, uint sm, uint offset, uint pin, uint32_t sys_clk_hz)
