@@ -11,8 +11,15 @@
 
 #include "joybus_bits.h"
 
-#define JOYBUS_PIN      2
+#define JOYBUS_PIN_1      2
+#define JOYBUS_PIN_2      2
+#define JOYBUS_PIN_3      2
+#define JOYBUS_PIN_4      2
 
+#define JOYBUS_GC_PIN_1      2
+#define JOYBUS_GC_PIN_2      2
+#define JOYBUS_GC_PIN_3      2
+#define JOYBUS_GC_PIN_4      2
 
 static void usb_debug(const char *msg)
 {
@@ -111,11 +118,11 @@ int main()
 {
     tusb_init();
 
-    JoybusPIO jb;
+    JoybusPIO jb1;
 
     uint sm = pio_claim_unused_sm(pio0, true);
 
-    joybuspio_init(&jb, pio0, sm, JOYBUS_PIN);
+    joybuspio_init(&jb1, pio0, sm, JOYBUS_PIN_1);
 
     uint32_t poll_interval_ms = 10;
     uint32_t last_joybus_poll_ms = to_ms_since_boot(get_absolute_time());
@@ -130,13 +137,13 @@ int main()
         {
             last_joybus_poll_ms = now;
 
-            joybus_try_putc(jb.pio, jb.sm, 7);
-            joybus_try_putc(jb.pio, jb.sm, reverse8(0x01));
+            joybus_try_putc(jb1.pio, jb1.sm, 7);
+            joybus_try_putc(jb1.pio, jb1.sm, reverse8(0x01));
         }
 
-        while (!pio_sm_is_rx_fifo_empty(jb.pio, jb.sm))
+        while (!pio_sm_is_rx_fifo_empty(jb1.pio, jb1.sm))
         {
-            uint32_t word = pio_sm_get(jb.pio, jb.sm);
+            uint32_t word = pio_sm_get(jb1.pio, jb1.sm);
             N64 report = decode(word);
             usb_debug_u32("word: ", (uint32_t) word);
             n64_send_report(report);
