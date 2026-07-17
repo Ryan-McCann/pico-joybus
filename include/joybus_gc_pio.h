@@ -4,7 +4,7 @@
 #include "hardware/pio.h"
 #include "hardware/clocks.h"
 
-#include "joybus.pio.h"
+#include "joybus_gc.pio.h"
 
 typedef struct
 {
@@ -20,9 +20,9 @@ static inline void joybuspio_gc_init(JoybusGCPIO* jb, PIO pio, uint sm, uint pin
     jb->sm = sm;
     jb->pin = pin;
 
-    jb->offset = pio_add_program(pio, &joybus_program);
+    jb->offset = pio_add_program(pio, &joybus_gc_program);
 
-    joybus_init(pio, sm, jb->offset, pin, clock_get_hz(clk_sys));
+    joybus_gc_init(pio, sm, jb->offset, pin, clock_get_hz(clk_sys));
 }
 
 #endif
