@@ -28,7 +28,7 @@ uint8_t const* tud_descriptor_device_cb(void)
     return (uint8_t const*) &desc_device;
 }
 
-static const uint8_t hid_report_descriptor[] =
+static const uint8_t hid_report_descriptor_n64[] =
 {
     0x05, 0x01,             // Usage Page (Generic Desktop)
     0x09, 0x05,             // Usage (Game Pad)
@@ -66,10 +66,73 @@ static const uint8_t hid_report_descriptor[] =
     0xC0                    // End Collection
 };
 
+static const uint8_t hid_report_descriptor_gc[] =
+{
+    0x05, 0x01,             // Usage Page (Generic Desktop)
+    0x09, 0x05,             // Usage (Game Pad)
+    0xA1, 0x01,             // Collection (Application)
+
+    // Eight digital buttons
+    0x05, 0x09,             // Usage Page (Button)
+    0x19, 0x01,             // Usage Minimum (Button 1)
+    0x29, 0x08,             // Usage Maximum (Button 8)
+    0x15, 0x00,             // Logical Minimum (0)
+    0x25, 0x01,             // Logical Maximum (1)
+    0x75, 0x01,             // Report Size (1 bit)
+    0x95, 0x08,             // Report Count (8)
+    0x81, 0x02,             // Input (Data, Variable, Absolute)
+
+    // D-pad hat
+    0x05, 0x01,             // Usage Page (Generic Desktop)
+    0x09, 0x39,             // Usage (Hat Switch)
+    0x15, 0x00,             // Logical Minimum (0)
+    0x25, 0x07,             // Logical Maximum (7)
+    0x35, 0x00,             // Physical Minimum (0)
+    0x46, 0x3B, 0x01,       // Physical Maximum (315)
+    0x65, 0x14,             // Unit (Degrees)
+    0x75, 0x04,             // Report Size (4 bits)
+    0x95, 0x01,             // Report Count (1)
+    0x81, 0x42,             // Input, Null State
+
+    // Four bits padding
+    0x75, 0x04,             // Report Size (4 bits)
+    0x95, 0x01,             // Report Count (1)
+    0x81, 0x03,             // Input (Constant)
+
+    // Main stick and C-stick: four unsigned bytes
+    0x09, 0x30,             // Usage X
+    0x09, 0x31,             // Usage Y
+    0x09, 0x32,             // Usage Z
+    0x09, 0x35,             // Usage Rz
+    0x15, 0x00,             // Logical Minimum (0)
+    0x26, 0xFF, 0x00,       // Logical Maximum (255)
+    0x75, 0x08,             // Report Size (8 bits)
+    0x95, 0x04,             // Report Count (4)
+    0x81, 0x02,             // Input (Data, Variable, Absolute)
+
+    // Analog triggers: two unsigned bytes
+    0x09, 0x33,             // Usage Rx
+    0x09, 0x34,             // Usage Ry
+    0x15, 0x00,             // Logical Minimum (0)
+    0x26, 0xFF, 0x00,       // Logical Maximum (255)
+    0x75, 0x08,             // Report Size (8 bits)
+    0x95, 0x02,             // Report Count (2)
+    0x81, 0x02,             // Input (Data, Variable, Absolute)
+
+    0xC0                    // End Collection
+};
+
 uint8_t const * tud_hid_descriptor_report_cb(uint8_t instance)
 {
-    (void) instance;
-    return hid_report_descriptor;
+    switch (instance)
+    {
+        case 0:
+            return hid_report_descriptor_n64;
+        case 1:
+            return hid_report_descriptor_gc;
+        default:
+            return NULL;
+    }
 }
 
 uint16_t tud_hid_get_report_cb(uint8_t itf, uint8_t report_id, hid_report_type_t report_type, uint8_t* buffer, uint16_t reqlen)
@@ -87,7 +150,8 @@ void tud_hid_set_report_cb(uint8_t itf, uint8_t report_id, hid_report_type_t rep
 enum {
     ITF_NUM_CDC,        // CDC control
     ITF_NUM_CDC_DATA,   // CDC data
-    ITF_NUM_HID,        // your HID
+    ITF_NUM_HID_N64,    // N64 HID
+    ITF_NUM_HID_GC,     // GC HID
     ITF_COUNT
 };
 
@@ -97,25 +161,22 @@ enum {
 #define EPNUM_CDC_NOTIF   0x81
 #define EPNUM_CDC_OUT     0x02
 #define EPNUM_CDC_IN      0x82
-#define EPNUM_HID         0x83  // was 0x81 before; changed to avoid CDC conflict
+#define EPNUM_HID_N64     0x83
+#define EPNUM_HID_GC      0x84
 
 // --- Total length ---
-#define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + TUD_CDC_DESC_LEN + TUD_HID_DESC_LEN)
+#define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + TUD_CDC_DESC_LEN + (2 * TUD_HID_DESC_LEN))
 
 // --- Configuration descriptor ---
 uint8_t const desc_configuration[] = {
     // config number, interface count, string index, total length, attributes, power (mA)
     TUD_CONFIG_DESCRIPTOR(1, ITF_COUNT, 0, CONFIG_TOTAL_LEN, TUSB_DESC_CONFIG_ATT_REMOTE_WAKEUP, 100),
     
-    // CDC: IAD (control + data), 2 interfaces
-    //   itf num (control), str idx,
-    //   EP notif addr, size, interval,
-    //   itf num (data), str idx,
-    //   EP OUT addr, EP IN addr, packet size
     TUD_CDC_DESCRIPTOR(ITF_NUM_CDC, 0, EPNUM_CDC_NOTIF, 8, EPNUM_CDC_OUT, EPNUM_CDC_IN, 64),
     
     // HID: itf num, str idx, boot proto, report desc len, EP IN addr, size, poll interval
-    TUD_HID_DESCRIPTOR(ITF_NUM_HID, 0, 0, sizeof(hid_report_descriptor), EPNUM_HID, 64, 1),
+    TUD_HID_DESCRIPTOR(ITF_NUM_HID_N64, 5, 0, sizeof(hid_report_descriptor_n64), EPNUM_HID_N64, 64, 1),
+    TUD_HID_DESCRIPTOR(ITF_NUM_HID_GC, 6, 0, sizeof(hid_report_descriptor_gc), EPNUM_HID_GC, 64, 1),
 };
 
 uint8_t const * tud_descriptor_configuration_cb(uint8_t index)
@@ -128,10 +189,11 @@ char const* string_desc[] =
 {
     (const char*)0,
     "Ryan McCann",
-    "N64 Controller (HID)",
+    "N64 & GameCube Adapter",
     "0001",
     "Config",
-    "HID Interface"
+    "N64 Controller",
+    "GameCube Controller"
 };
 
 static uint16_t _desc_str[32];

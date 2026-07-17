@@ -1,0 +1,83 @@
+.pio_version 0
+
+.program joybus_gc
+.side_set 1 opt pindirs
+set pins, 0
+
+start:
+    pull block      side 0
+    out y, 32       side 0
+    pull block      side 0
+bitloop:
+    mov x, null     side 1
+    out x, 1        side 1
+    jmp !x pulse0   side 1 [1]
+pulse1:
+    nop             side 0 [7]
+    nop             side 0 [6]
+    jmp y-- bitloop side 0
+    jmp     stop    side 1
+pulse0:
+    nop             side 1 [7]
+    nop             side 1 [3]
+    nop             side 0 [2]
+    jmp y-- bitloop side 0
+stop:
+    nop             side 1 [2]
+    nop             side 0
+rxloop:
+    wait 0 pin 0
+tstone:
+    nop             [3]
+    jmp pin onein
+    nop             [2]
+cstop:
+    jmp pin start
+zeroin:
+    in null, 1
+    wait 1 pin 0
+    jmp rxloop
+onein:
+    in pins, 1
+    jmp rxloop
+
+% c-sdk {
+
+void joybus_gc_init(PIO pio, uint sm, uint offset, uint pin, uint32_t sys_clk_hz)
+{
+    pio_gpio_init(pio, pin);
+    pio_sm_set_pins_with_mask64(pio, sm, 0ull, 1ull << pin);
+    pio_sm_set_pindirs_with_mask64(pio, sm, 0ull, 1ull << pin);
+    
+    pio_sm_config c = joybus_gc_program_get_default_config(offset);
+    sm_config_set_set_pins(&c, pin, 1);
+    sm_config_set_out_pins(&c, pin, 1);
+    sm_config_set_sideset_pins(&c, pin);
+    sm_config_set_in_pins(&c, pin);
+    sm_config_set_jmp_pin(&c, pin);
+    
+    float div = (float)sys_clk_hz / 4000000.0f;
+    sm_config_set_clkdiv(&c, div);
+    
+    sm_config_set_out_shift(&c, true, true, 32);
+    sm_config_set_in_shift(&c, true, true, 32);
+    
+    pio_sm_set_enabled(pio, sm, false);
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_set_enabled(pio, sm, true);
+}
+
+static inline void joybus_gc_putc(PIO pio, uint sm, uint8_t b)
+{
+    pio_sm_put_blocking(pio, sm, b);
+}
+
+static bool joybus_gc_try_putc(PIO pio, uint sm, uint32_t value)
+{
+    if(pio_sm_is_tx_fifo_full(pio, sm))
+        return false;
+
+    pio_sm_put(pio, sm, value);
+}
+
+%}

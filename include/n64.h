@@ -22,7 +22,7 @@ typedef struct
     int8_t Y;
 } N64;
 
-N64 decode(uint32_t rx)
+N64 n64_decode(uint32_t rx)
 {
     N64 report;
     report.A            = rx & 1;
